@@ -1,10 +1,11 @@
 # Changelog
 
-## 2.7.0 — Director (development)
+## 2.7.0 — Director
 
-- Add a visual Director workspace from the Editor page: thumbnail library picker, multi-select, selectable timeline, drag-to-reorder and move buttons, automatic trim/volume/zoom/text controls, integrated original-clip preview, separate Music tab and keyboard shortcuts. ordered visual sequence, up to twelve segments, trims, center zoom, literal text overlays, fade-to-black and audio fades. Separate track gains and optional looping local music.
+- Add a visual Director workspace from the Editor page: thumbnail library picker, multi-select, selectable timeline, drag-to-reorder and move buttons, automatic trim/volume/zoom/text controls, integrated original-clip preview, separate Music tab and keyboard shortcuts. Supports up to twelve segments, trims, center zoom, literal text overlays, fade-to-black and audio fades. Separate track gains and optional looping local music.
 - Save/open JSON projects without rendering; undo/redo committed project edits. Export a normalized 1080p landscape, vertical or square H.264/AAC MP4 at 30/60 FPS using a cancellable worker; originals are not replaced. Validate source identities, duration and destination; retain validated output in local recovery storage if publication fails.
-- Existing single-clip editor and recorder remain unchanged. Director previews the original trim internally when Qt Multimedia is available, with external fallback; effects are rendered at export, not in a live composited preview. No overlapping crossfades or arbitrary overlapping video layers. Requires FFmpeg drawtext support for titles. Desktop and full render validation pending.
+- Cooperative, non-blocking cancellation with child-process cleanup, reduced render priority and a protected final publication step.
+- Existing single-clip editor and recorder remain unchanged. Director previews the original trim internally when Qt Multimedia is available, with external fallback; effects are rendered at export, not in a live composited preview. No overlapping crossfades or arbitrary overlapping video layers. Requires FFmpeg drawtext support for titles. The maintainer reports all automated tests passing, including the eight Director tests. Manual desktop cancellation and extended rendering have not been independently verified.
 
 ## 2.6.0 — Sound Control
 
