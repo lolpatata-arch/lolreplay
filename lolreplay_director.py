@@ -85,7 +85,7 @@ def save(path,data):
 def segment_args(clip,tracks,aspect,fps,index):
     """Normalize every segment to the same video/audio format for safe concatenation."""
     w,h=SIZES[aspect]; length=clip['end']-clip['start']; fade=min(clip['fade'],length/2)
-    args=['-hide_banner','-nostdin','-v','error','-filter_complex_threads','2','-y','-ss',f"{clip['start']:.6f}",'-protocol_whitelist','file,pipe','-i',clip['path']]
+    args=['-hide_banner','-nostdin','-v','error','-filter_complex_threads','2','-y','-ss',f"{clip['start']:.6f}",'-threads','2','-protocol_whitelist','file,pipe','-i',clip['path']]
     zoom=clip['zoom']
     vf=f'scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1'
     if zoom>1: vf+=f',crop=trunc(iw/{zoom:.4f}/2)*2:trunc(ih/{zoom:.4f}/2)*2,scale={w}:{h},setsar=1'
@@ -112,26 +112,47 @@ def join_args(data):
     else: args+=['-map','0:v:0','-map','0:a:0','-c','copy']
     return args+['-movflags','+faststart','-map_metadata','-1','result.mp4']
 
-_child=None
+# Signal handlers must not wait on subprocess locks or do filesystem work.
+_cancel_requested=False
+_cancel_file=None
+
 def cancelled(signum,frame):
-    if _child is not None and _child.poll() is None:
-        _child.terminate()
-        try: _child.wait(timeout=2)
-        except subprocess.TimeoutExpired: _child.kill(); _child.wait()
-    raise InterruptedError('Export cancelled')
+    global _cancel_requested
+    _cancel_requested=True
+
+def check_cancel():
+    if _cancel_requested or (_cancel_file is not None and _cancel_file.exists()):
+        raise InterruptedError('Export cancelled')
+
+def stop_child(child):
+    if child.poll() is not None: return
+    try: child.terminate()
+    except ProcessLookupError: pass
+    try: child.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        try: child.kill()
+        except ProcessLookupError: pass
+        child.wait()
 
 def run_ffmpeg(args,folder):
-    global _child
+    check_cancel()
     with (folder/'ffmpeg.log').open('wb') as log:
-        _child=subprocess.Popen(['ffmpeg',*args],cwd=folder,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=log)
-        try: code=_child.wait()
-        finally: _child=None
+        child=subprocess.Popen(['ffmpeg',*args],cwd=folder,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=log)
+        try:
+            while True:
+                check_cancel()
+                try: code=child.wait(timeout=.1); break
+                except subprocess.TimeoutExpired: continue
+            check_cancel()
+        finally:
+            stop_child(child)
     if code:
         with (folder/'ffmpeg.log').open('rb') as log:
             log.seek(max(0,(folder/'ffmpeg.log').stat().st_size-3000))
             raise RuntimeError(log.read().decode(errors='replace') or 'FFmpeg failed')
 
 def export_project(data,library):
+    check_cancel()
     data=validate(data)
     if not data['clips']: raise ValueError('Add at least one clip')
     library=Path(library); storage.config_check(library); token=storage.read_config().get('library_id')
@@ -145,6 +166,7 @@ def export_project(data,library):
         if p.suffix.lower() not in ('.mp3','.wav','.flac','.ogg','.m4a','.aac'): raise ValueError('Unsupported music file')
         signatures[p]=storage.signature(p)
     def check_sources():
+        check_cancel()
         storage.check(library,token)
         for p,s in signatures.items():
             if storage.signature(p)!=s: raise ValueError('Source changed during export: '+p.name)
@@ -153,6 +175,7 @@ def export_project(data,library):
         for i,c in enumerate(data['clips']):
             check_sources()
             length,tracks,video=probe(c['path'])
+            check_cancel()
             if not video or c['end']>length+.04 or tracks>16: raise ValueError('Invalid source duration or tracks')
             if c['title']: (folder/f'title-{i}.txt').write_text(c['title'],encoding='utf-8')
             print(f'PROGRESS {i}/{len(data["clips"])+1}',flush=True)
@@ -162,10 +185,14 @@ def export_project(data,library):
         print(f'PROGRESS {len(data["clips"])}/{len(data["clips"])+1}',flush=True)
         run_ffmpeg(join_args(data),folder)
         result=folder/'result.mp4'; actual,tracks,video=probe(result)
+        check_cancel()
         if not video or not tracks or abs(actual-duration(data))>max(.5,duration(data)*.02): raise ValueError('Export validation failed')
         target=library/('director-'+uuid.uuid4().hex[:12]+'.mp4')
         try:
-            check_sources(); storage.config_check(library); storage.publish(result,target,token)
+            check_sources(); storage.config_check(library); check_cancel()
+            # Once atomic publication starts, finish it rather than interrupt a transfer.
+            print('PUBLISHING',flush=True)
+            storage.publish(result,target,token)
         except BaseException:
             if result.exists():
                 recovered=storage.staging()/target.name; result.rename(recovered)
@@ -176,7 +203,13 @@ def export_project(data,library):
 if __name__=='__main__':
     signal.signal(signal.SIGTERM,cancelled); signal.signal(signal.SIGINT,cancelled)
     try:
-        if len(sys.argv)!=3: raise ValueError('Expected project file and library')
+        if len(sys.argv) not in (3,4): raise ValueError('Expected project file, library and optional cancellation marker')
+        if len(sys.argv)==4: _cancel_file=Path(sys.argv[3])
+        try: os.nice(5)
+        except OSError: pass
+        check_cancel()
         export_project(load(sys.argv[1]),sys.argv[2])
+    except InterruptedError:
+        print('CANCELLED',flush=True); sys.exit(2)
     except Exception as exc:
         print(str(exc),file=sys.stderr,flush=True); sys.exit(1)
