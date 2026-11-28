@@ -50,6 +50,31 @@ class DirectorTests(unittest.TestCase):
             ast.parse((ROOT/filename).read_text())
         self.assertIn('self.open_director',(ROOT/'lolreplay-ui').read_text())
 
+    def test_cancel_before_render(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder=Path(tmp); marker=folder/'cancel'; marker.touch()
+            with patch.object(d,'_cancel_file',marker),patch.object(d,'_cancel_requested',False),patch.object(d.subprocess,'Popen') as start:
+                with self.assertRaises(InterruptedError): d.run_ffmpeg([],folder)
+                start.assert_not_called()
+
+    def test_cancel_running_child(self):
+        import sys
+        import threading
+        import time
+        with tempfile.TemporaryDirectory() as tmp:
+            folder=Path(tmp); marker=folder/'cancel'
+            child=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)'])
+            timer=threading.Timer(.2,marker.touch); timer.start()
+            try:
+                start=time.monotonic()
+                with patch.object(d,'_cancel_file',marker),patch.object(d,'_cancel_requested',False),patch.object(d.subprocess,'Popen',return_value=child):
+                    with self.assertRaises(InterruptedError): d.run_ffmpeg([],folder)
+                self.assertIsNotNone(child.poll())
+                self.assertLess(time.monotonic()-start,5)
+            finally:
+                timer.cancel(); timer.join()
+                if child.poll() is None: child.kill(); child.wait()
+
     def test_visual_editor_auto_apply(self):
         import importlib.util
         import os
