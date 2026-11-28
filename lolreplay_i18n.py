@@ -3726,3 +3726,7 @@ for _key,_value in {
     _entry.setdefault('es_ES',_value)
     for _locale in LANGUAGES:
         if _locale!='en_US': _entry.setdefault(_locale,_key)
+
+CATALOG.setdefault('Finishing export safely…',{})
+for _locale in LANGUAGES:
+    if _locale!='en_US': CATALOG['Finishing export safely…'].setdefault(_locale,'Finalizando exportación de forma segura…' if _locale=='es_ES' else 'Finishing export safely…')
