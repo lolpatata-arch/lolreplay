@@ -3651,3 +3651,82 @@ for _key,_value in {
     _entry.setdefault('es_ES',_value)
     for _locale in LANGUAGES:
         if _locale!='en_US': _entry.setdefault(_locale,_key)
+
+# Director project labels; untranslated locales use explicit English fallback.
+for _key,_value in {
+  "Director projects": "Proyectos Director",
+  "Project sequence": "Secuencia del proyecto",
+  "New project": "Nuevo proyecto",
+  "Open project": "Abrir proyecto",
+  "Save project": "Guardar proyecto",
+  "Combine local clips in sequence. Titles, zoom and fades are rendered on export. Originals are kept.": "Combina clips locales en secuencia. Los títulos, zoom y fundidos se renderizan al exportar. Se conservan los originales.",
+  "Add clip": "Añadir clip",
+  "Remove": "Quitar",
+  "Move up": "Subir",
+  "Move down": "Bajar",
+  "Open original": "Abrir original",
+  "Fade in and out (seconds)": "Fundidos de entrada y salida (segundos)",
+  "Center zoom": "Zoom central",
+  "Overlay title": "Título superpuesto",
+  "Audio track gains": "Ganancia por pista de audio",
+  "Apply segment changes": "Aplicar cambios del segmento",
+  "Landscape 16:9": "Horizontal 16:9",
+  "Apply project settings": "Aplicar ajustes del proyecto",
+  "Export project": "Exportar proyecto",
+  "Project clip limit reached": "Límite de clips alcanzado",
+  "Track gains in percent, separated by commas:": "Ganancias de las pistas en porcentaje, separadas por comas:",
+  "Unsaved project": "Proyecto sin guardar",
+  "Discard unsaved project changes?": "¿Descartar los cambios sin guardar?",
+  "Replace project?": "¿Reemplazar proyecto?",
+  "Replace existing project file?": "¿Reemplazar el archivo de proyecto existente?",
+  "Exporting project…": "Exportando proyecto…",
+  "Rendering segment": "Renderizando segmento",
+  "Cancelling export…": "Cancelando exportación…",
+  "Cancel or finish export before closing.": "Cancela o termina la exportación antes de cerrar.",
+  "Apply edits before switching segments, saving or exporting.": "Aplica los cambios antes de cambiar de segmento, guardar o exportar."
+}.items():
+    _entry=CATALOG.setdefault(_key,{})
+    _entry.setdefault('es_ES',_value)
+    for _locale in LANGUAGES:
+        if _locale!='en_US': _entry.setdefault(_locale,_key)
+
+# Visual Director workspace.
+for _key,_value in {
+  "Click a segment to edit it": "Haz clic en un segmento para editarlo",
+  "Add clips to build your video": "Añade clips para montar tu vídeo",
+  "1. Add clips  →  2. Edit a clip  →  3. Export video": "1. Añade clips  →  2. Edita un clip  →  3. Exporta el vídeo",
+  "Preview unavailable. Open the original clip.": "Vista previa no disponible. Abre el clip original.",
+  "Preview shows the original trim. Effects appear in the exported video.": "La vista previa muestra el recorte original. Los efectos aparecen en el vídeo exportado.",
+  "Edit clip": "Editar clip",
+  "Select a clip in the timeline to edit it.": "Selecciona un clip en la línea de tiempo para editarlo.",
+  "Start of clip": "Inicio del clip",
+  "End of clip": "Final del clip",
+  "Clip volume": "Volumen del clip",
+  "Zoom": "Zoom",
+  "Fade in and out": "Fundido de entrada y salida",
+  "Text on video": "Texto sobre el vídeo",
+  "Optional title…": "Título opcional…",
+  "Individual audio tracks": "Pistas de audio individuales",
+  "Music": "Música",
+  "Music plays across the whole video.": "La música suena durante todo el vídeo.",
+  "+ Add clips": "+ Añadir clips",
+  "Remove from project": "Quitar del proyecto",
+  "Drag clips to reorder them. Click a clip to edit.": "Arrastra los clips para ordenarlos. Haz clic para editarlos.",
+  "Video format": "Formato de vídeo",
+  "Export video": "Exportar vídeo",
+  "Changes apply automatically": "Los cambios se aplican automáticamente",
+  "{0} clips · {1} total": "{0} clips · {1} en total",
+  "Keep at least 0.1 seconds of the clip.": "Conserva al menos 0,1 segundos del clip.",
+  "Choose clips from your library": "Elige clips de tu biblioteca",
+  "Select one or more clips, then add them to the timeline.": "Selecciona uno o varios clips y añádelos a la línea de tiempo.",
+  "Browse files…": "Buscar archivos…",
+  "Done": "Listo"
+}.items():
+    _entry=CATALOG.setdefault(_key,{})
+    _entry.setdefault('es_ES',_value)
+    for _locale in LANGUAGES:
+        if _locale!='en_US': _entry.setdefault(_locale,_key)
+
+CATALOG.setdefault('Finishing export safely…',{})
+for _locale in LANGUAGES:
+    if _locale!='en_US': CATALOG['Finishing export safely…'].setdefault(_locale,'Finalizando exportación de forma segura…' if _locale=='es_ES' else 'Finishing export safely…')
