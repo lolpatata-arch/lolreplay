@@ -40,13 +40,14 @@ class Director(QDialog):
         self.saved=copy.deepcopy(self.history.value); self.project_path=None; self.loaded=-1; self.updating=False
         self.proc=QProcess(self); self.proc.finished.connect(self.finished); self.proc.errorOccurred.connect(self.failed)
         self.proc.readyReadStandardOutput.connect(self.read_output); self.proc.readyReadStandardError.connect(self.read_error)
-        self.work=None; self.pending_close=False; self.buffer=''; self.errors=''; self.saved_output=''; self.recovery=''
+        self.work=None; self.buffer=''; self.errors=''; self.saved_output=''; self.recovery=''
         self.setWindowTitle('lolreplay — DIRECTOR'); self.resize(900,680)
         root=QVBoxLayout(self); self.tools=QWidget(); tools=QVBoxLayout(self.tools); tools.setContentsMargins(0,0,0,0); root.addWidget(self.tools,1)
         row=QHBoxLayout()
         for name,fn in [('New project',self.new),('Open project',self.open),('Save project',self.save),('Undo',self.undo),('Redo',self.redo)]: row.addWidget(button(name,fn))
         tools.addLayout(row)
         hint=QLabel(t('Combine local clips in sequence. Titles, zoom and fades are rendered on export. Originals are kept.')); hint.setWordWrap(True); tools.addWidget(hint)
+        edit_hint=QLabel(t('Apply edits before switching segments, saving or exporting.')); edit_hint.setWordWrap(True); tools.addWidget(edit_hint)
         self.sequence=SequenceBar(); tools.addWidget(self.sequence)
         self.list=QListWidget(); self.list.setAccessibleName(t('Project sequence')); self.list.currentRowChanged.connect(self.select); tools.addWidget(self.list,2)
         row=QHBoxLayout()
