@@ -3651,3 +3651,41 @@ for _key,_value in {
     _entry.setdefault('es_ES',_value)
     for _locale in LANGUAGES:
         if _locale!='en_US': _entry.setdefault(_locale,_key)
+
+# Director project labels; untranslated locales use explicit English fallback.
+for _key,_value in {
+  "Director projects": "Proyectos Director",
+  "Project sequence": "Secuencia del proyecto",
+  "New project": "Nuevo proyecto",
+  "Open project": "Abrir proyecto",
+  "Save project": "Guardar proyecto",
+  "Combine local clips in sequence. Titles, zoom and fades are rendered on export. Originals are kept.": "Combina clips locales en secuencia. Los títulos, zoom y fundidos se renderizan al exportar. Se conservan los originales.",
+  "Add clip": "Añadir clip",
+  "Remove": "Quitar",
+  "Move up": "Subir",
+  "Move down": "Bajar",
+  "Open original": "Abrir original",
+  "Fade in and out (seconds)": "Fundidos de entrada y salida (segundos)",
+  "Center zoom": "Zoom central",
+  "Overlay title": "Título superpuesto",
+  "Audio track gains": "Ganancia por pista de audio",
+  "Apply segment changes": "Aplicar cambios del segmento",
+  "Landscape 16:9": "Horizontal 16:9",
+  "Apply project settings": "Aplicar ajustes del proyecto",
+  "Export project": "Exportar proyecto",
+  "Project clip limit reached": "Límite de clips alcanzado",
+  "Track gains in percent, separated by commas:": "Ganancias de las pistas en porcentaje, separadas por comas:",
+  "Unsaved project": "Proyecto sin guardar",
+  "Discard unsaved project changes?": "¿Descartar los cambios sin guardar?",
+  "Replace project?": "¿Reemplazar proyecto?",
+  "Replace existing project file?": "¿Reemplazar el archivo de proyecto existente?",
+  "Exporting project…": "Exportando proyecto…",
+  "Rendering segment": "Renderizando segmento",
+  "Cancelling export…": "Cancelando exportación…",
+  "Cancel or finish export before closing.": "Cancela o termina la exportación antes de cerrar.",
+  "Apply edits before switching segments, saving or exporting.": "Aplica los cambios antes de cambiar de segmento, guardar o exportar."
+}.items():
+    _entry=CATALOG.setdefault(_key,{})
+    _entry.setdefault('es_ES',_value)
+    for _locale in LANGUAGES:
+        if _locale!='en_US': _entry.setdefault(_locale,_key)
