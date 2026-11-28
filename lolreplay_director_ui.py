@@ -64,7 +64,7 @@ class Director(QDialog):
         self.saved=copy.deepcopy(self.history.value); self.project_path=None; self.loaded=-1; self.updating=False; self.media_info={}; self.preview_path=None
         self.proc=QProcess(self); self.proc.finished.connect(self.finished); self.proc.errorOccurred.connect(self.failed)
         self.proc.readyReadStandardOutput.connect(self.read_output); self.proc.readyReadStandardError.connect(self.read_error)
-        self.work=None; self.buffer=''; self.errors=''; self.saved_output=''; self.recovery=''
+        self.work=None; self.cancelling=False; self.publishing=False; self.buffer=''; self.errors=''; self.saved_output=''; self.recovery=''
         self.setWindowTitle('lolreplay — DIRECTOR'); self.resize(1000,720)
         root=QVBoxLayout(self); self.tools=QWidget(); tools=QVBoxLayout(self.tools); tools.setContentsMargins(0,0,0,0); root.addWidget(self.tools,1)
         row=QHBoxLayout()
@@ -365,10 +365,10 @@ class Director(QDialog):
             self.progress.show(); self.cancel_btn.show()
             self.work=tempfile.TemporaryDirectory(prefix='lolreplay-director-ui-')
             job=Path(self.work.name)/'job.json'; model.save(job,self.data())
-            self.buffer=''; self.errors=''; self.saved_output=''; self.recovery=''; self.progress.setValue(0)
+            self.cancelling=False; self.publishing=False; self.buffer=''; self.errors=''; self.saved_output=''; self.recovery=''; self.progress.setRange(0,100); self.progress.setValue(0)
             self.tools.setEnabled(False); self.export_btn.setEnabled(False); self.cancel_btn.setEnabled(True)
             self.status.setText(t('Exporting project…'))
-            self.proc.start(sys.executable,[str(Path(model.__file__).resolve()),str(job),str(self.window.out)])
+            self.proc.start(sys.executable,[str(Path(model.__file__).resolve()),str(job),str(self.window.out),str(Path(self.work.name)/'cancel')])
         except Exception as exc:
             self.clear_work(); self.status.setText(str(exc))
 
@@ -379,27 +379,38 @@ class Director(QDialog):
             if line.startswith('PROGRESS '):
                 try:
                     a,b=map(int,line[9:].split('/')); self.progress.setValue(min(99,round(100*a/b)))
-                    self.status.setText(t('Rendering segment')+f' {a+1}/{b}')
+                    if not self.cancelling: self.status.setText(t('Rendering segment')+f' {a+1}/{b}')
                 except (ValueError,ZeroDivisionError): pass
+            elif line=='PUBLISHING':
+                self.publishing=True; self.cancel_btn.setEnabled(False); self.status.setText(t('Finishing export safely…'))
             elif line.startswith('SAVED '): self.saved_output=line[6:]
             elif line.startswith('RECOVERY '): self.recovery=line[9:]
     def read_error(self): self.errors=(self.errors+bytes(self.proc.readAllStandardError()).decode(errors='replace'))[-4000:]
     def cancel(self):
-        if self.work is not None: self.cancel_btn.setEnabled(False); self.status.setText(t('Cancelling export…')); self.proc.terminate()
+        if self.work is None or self.cancelling or self.publishing: return
+        try: (Path(self.work.name)/'cancel').touch()
+        except OSError as exc: self.status.setText(str(exc)); return
+        self.cancelling=True; self.cancel_btn.setEnabled(False); self.progress.setRange(0,0)
+        self.status.setText(t('Cancelling export…'))
     def clear_work(self):
         if self.work is not None: self.work.cleanup(); self.work=None
+        self.cancelling=False; self.publishing=False; self.progress.setRange(0,100)
         self.tools.setEnabled(True); self.cancel_btn.setEnabled(False); self.cancel_btn.hide(); self.export_btn.setEnabled(bool(self.history.value['clips']))
     def finished(self,code,status):
         if self.work is None: return
-        self.read_output(); self.read_error(); self.clear_work()
+        self.read_output(); self.read_error(); was_cancelled=self.cancelling; self.clear_work()
         if code==0 and self.saved_output:
             self.progress.setValue(100); self.status.setText(t('Changes saved: ')+self.saved_output); self.window.refresh_library(force=True)
+        elif code==2 or (was_cancelled and not self.errors and not self.recovery):
+            self.progress.setValue(0); self.status.setText(t('Export cancelled. Original unchanged.'))
         else:
             self.progress.setValue(0); self.status.setText((t('Export retained locally: ')+self.recovery+' · ' if self.recovery else '')+(self.errors.strip() or t('Export cancelled. Original unchanged.')))
     def failed(self,error):
         if error==QProcess.ProcessError.FailedToStart: self.clear_work(); self.status.setText(self.proc.errorString())
     def reject(self):
-        if self.work is not None: self.status.setText(t('Cancel or finish export before closing.')); return
+        if self.work is not None:
+            if not self.publishing: self.cancel()
+            return
         if self.discard():
             if self.player: self.player.stop(); self.player.setSource(QUrl())
             super().reject()
