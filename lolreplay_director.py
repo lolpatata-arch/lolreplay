@@ -33,10 +33,10 @@ def local_path(value,optional=False):
     return value
 
 def validate(data):
-    if not isinstance(data,dict) or data.get('schema')!=1 or not isinstance(data.get('clips'),list) or len(data['clips'])>MAX_CLIPS:
+    if not isinstance(data,dict) or type(data.get('schema')) is not int or data.get('schema')!=1 or not isinstance(data.get('clips'),list) or len(data['clips'])>MAX_CLIPS:
         raise ValueError('Invalid Director project')
     out=empty()
-    if data.get('aspect') not in SIZES or data.get('fps') not in (30,60): raise ValueError('Invalid project format')
+    if not isinstance(data.get('aspect'),str) or data.get('aspect') not in SIZES or type(data.get('fps')) is not int or data.get('fps') not in (30,60): raise ValueError('Invalid project format')
     out.update(aspect=data['aspect'],fps=data['fps'],music=local_path(data.get('music',''),True),music_gain=number(data.get('music_gain',25),0,100))
     for clip in data['clips']:
         if not isinstance(clip,dict): raise ValueError('Invalid segment')
@@ -85,7 +85,7 @@ def save(path,data):
 def segment_args(clip,tracks,aspect,fps,index):
     """Normalize every segment to the same video/audio format for safe concatenation."""
     w,h=SIZES[aspect]; length=clip['end']-clip['start']; fade=min(clip['fade'],length/2)
-    args=['-hide_banner','-nostdin','-v','error','-filter_complex_threads','2','-y','-ss',f"{clip['start']:.6f}",'-i',clip['path']]
+    args=['-hide_banner','-nostdin','-v','error','-filter_complex_threads','2','-y','-ss',f"{clip['start']:.6f}",'-protocol_whitelist','file,pipe','-i',clip['path']]
     zoom=clip['zoom']
     vf=f'scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1'
     if zoom>1: vf+=f',crop=trunc(iw/{zoom:.4f}/2)*2:trunc(ih/{zoom:.4f}/2)*2,scale={w}:{h},setsar=1'
@@ -108,7 +108,7 @@ def join_args(data):
     args=['-hide_banner','-nostdin','-v','error','-y','-f','concat','-safe','1','-i','segments.txt']
     if data['music']:
         length=duration(data)
-        args+=['-stream_loop','-1','-i',data['music'],'-filter_complex',f'[1:a:0]aresample=48000,aformat=channel_layouts=stereo,volume={data["music_gain"]/100:.4f}[m];[0:a:0][m]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=false[a]','-map','0:v:0','-map','[a]','-c:v','copy','-c:a','aac','-b:a','192k','-t',f'{length:.6f}']
+        args+=['-stream_loop','-1','-protocol_whitelist','file,pipe','-i',data['music'],'-filter_complex',f'[1:a:0]aresample=48000,aformat=channel_layouts=stereo,volume={data["music_gain"]/100:.4f}[m];[0:a:0][m]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=false[a]','-map','0:v:0','-map','[a]','-c:v','copy','-c:a','aac','-b:a','192k','-t',f'{length:.6f}']
     else: args+=['-map','0:v:0','-map','0:a:0','-c','copy']
     return args+['-movflags','+faststart','-map_metadata','-1','result.mp4']
 
@@ -138,10 +138,12 @@ def export_project(data,library):
     signatures={}
     for c in data['clips']:
         p=Path(c['path'])
-        if p.is_symlink() or p.resolve().parent!=library.resolve(): raise ValueError('Choose clips from the current library')
+        if p.suffix.lower() not in ('.mp4','.mkv','.webm','.mov') or p.is_symlink() or p.resolve().parent!=library.resolve(): raise ValueError('Choose clips from the current library')
         signatures[p]=storage.signature(p)
     if data['music']:
-        p=Path(data['music']); signatures[p]=storage.signature(p)
+        p=Path(data['music'])
+        if p.suffix.lower() not in ('.mp3','.wav','.flac','.ogg','.m4a','.aac'): raise ValueError('Unsupported music file')
+        signatures[p]=storage.signature(p)
     def check_sources():
         storage.check(library,token)
         for p,s in signatures.items():
