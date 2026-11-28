@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.0 — Director (development)
+
+- Add a separate local Director project editor from the Editor page: ordered visual sequence, up to twelve segments, trims, center zoom, literal text overlays, fade-to-black and audio fades. Separate track gains and optional looping local music.
+- Save/open JSON projects without rendering; undo/redo committed project edits. Export a normalized 1080p landscape, vertical or square H.264/AAC MP4 at 30/60 FPS using a cancellable worker; originals are not replaced. Validate source identities, duration and destination; retain validated output in local recovery storage if publication fails.
+- Existing single-clip editor and recorder remain unchanged. Director previews the original source externally; effects are rendered at export, not in a live composited preview. No overlapping crossfades or arbitrary overlapping video layers. Requires FFmpeg drawtext support for titles. Desktop and full render validation pending.
+
 ## 2.6.0 — Sound Control
 
 - Choose independent playback output for library and editor, follow system default or keep an explicit device with fallback if disconnected. Qt device change notifications; no capture restart.
