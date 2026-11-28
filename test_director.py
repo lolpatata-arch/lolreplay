@@ -50,6 +50,40 @@ class DirectorTests(unittest.TestCase):
             ast.parse((ROOT/filename).read_text())
         self.assertIn('self.open_director',(ROOT/'lolreplay-ui').read_text())
 
+    def test_visual_editor_auto_apply(self):
+        import importlib.util
+        import os
+        import sys
+        if importlib.util.find_spec('PySide6') is None: self.skipTest('Qt unavailable')
+        script = """
+from pathlib import Path
+from PySide6.QtWidgets import QApplication,QWidget
+import lolreplay_director_ui as ui
+import lolreplay_director as model
+ui.QMediaPlayer=None
+app=QApplication([])
+window=QWidget(); window.out=Path('/tmp'); window.snapshot=[]; window.thumbs={}
+d=ui.Director(window)
+data=model.empty()
+data['clips']=[{'path':'/tmp/a.mp4','start':0,'end':2,'tracks':[100]}, {'path':'/tmp/b.mp4','start':0,'end':3,'tracks':[100]}]
+d.media_info={'/tmp/a.mp4':(2,1,True),'/tmp/b.mp4':(3,1,True)}
+d.history.commit(data); d.refresh(0)
+d.volume.setValue(55)
+assert d.history.value['clips'][0]['volume']==55
+d.start_slider.setValue(500)
+assert d.history.value['clips'][0]['start']==.5
+d.move(1)
+assert d.history.value['clips'][1]['path']=='/tmp/a.mp4'
+d.undo()
+assert d.history.value['clips'][0]['path']=='/tmp/a.mp4'
+d.list.setCurrentRow(0)
+d.title.setText('New title'); d.flush_edits()
+assert d.history.value['clips'][0]['title']=='New title'
+d.saved=d.data(); d.reject()
+"""
+        result=subprocess.run([sys.executable,'-c',script],cwd=ROOT,env={**os.environ,'QT_QPA_PLATFORM':'offscreen'},capture_output=True,text=True,timeout=25)
+        self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
+
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'),'FFmpeg required')
     def test_render_two_segments(self):
         with tempfile.TemporaryDirectory() as tmp:
