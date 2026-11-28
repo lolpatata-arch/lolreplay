@@ -48,7 +48,7 @@ class SequenceBar(QWidget):
     def paintEvent(self,event):
         p=QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing)
         if not self.data:
-            p.setPen(self.palette().text().color()); p.drawText(self.rect(),Qt.AlignmentFlag.AlignCenter,t('Add clips to build your video')); return
+            p.setPen(self.palette().text().color()); p.drawText(self.rect(),Qt.AlignmentFlag.AlignCenter,t('Add clips to build your video')); p.end(); return
         for i,c,x,w in self.segments():
             p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor('#b72445' if i==self.selected else '#4d5366'))
             p.drawRoundedRect(int(x),4,max(1,int(w)-2),36,5,5)
@@ -141,6 +141,7 @@ class Director(QDialog):
         slider.valueChanged.connect(lambda v:value.setText(str(v)+suffix))
         slider.valueChanged.connect(lambda v,s=slider,k=key:self.slider_commit(k,v) if not s.isSliderDown() else None)
         slider.sliderReleased.connect(lambda s=slider,k=key:self.slider_commit(k,s.value()))
+        value.setText(str(slider.value())+suffix)
         slider.value_label=value
         return slider
 
@@ -325,6 +326,7 @@ class Director(QDialog):
     def undo(self): self.history.undo(); self.refresh()
     def redo(self): self.history.redo(); self.refresh()
     def discard(self):
+        self.flush_edits()
         if self.saved==self.history.value: return True
         return QMessageBox.question(self,t('Unsaved project'),t('Discard unsaved project changes?'),QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)==QMessageBox.StandardButton.Yes
     def new(self):
@@ -336,7 +338,15 @@ class Director(QDialog):
         if name:
             try: self.history=model.History(model.load(name)); self.saved=self.data(); self.project_path=Path(name); self.refresh()
             except Exception as exc: self.status.setText(str(exc))
+    def flush_edits(self):
+        if self.loaded>=0:
+            self.start.interpretText(); self.end.interpretText()
+            if self.title.text()!=self.history.value['clips'][self.loaded]['title']: self.commit_title()
+            c=self.history.value['clips'][self.loaded]
+            if abs(self.start.value()-c['start'])>.00051 or abs(self.end.value()-c['end'])>.00051: self.commit_trim()
+
     def save(self):
+        self.flush_edits()
         if self.project_path is None:
             name,_=QFileDialog.getSaveFileName(self,t('Save project'),str(Path.home()/'untitled.lolreplay-project.json'),'Director (*.lolreplay-project.json)')
             if not name: return
@@ -349,6 +359,7 @@ class Director(QDialog):
 
     def export(self):
         if self.work is not None or not self.history.value['clips']: return
+        self.flush_edits()
         try:
             if self.player: self.player.pause()
             self.progress.show(); self.cancel_btn.show()
