@@ -26,6 +26,38 @@ class SoundTests(unittest.TestCase):
             with self.assertRaises(ValueError): volume_args(idx,level)
         with self.assertRaises(ValueError): mute_args(1,1)
 
+    def test_auto_track_recovery(self):
+        import importlib.util
+        import os
+        import subprocess
+        import sys
+        if importlib.util.find_spec('PySide6') is None: self.skipTest('Qt unavailable')
+        script = """
+from PySide6.QtCore import QObject,Signal,QCoreApplication
+from lolreplay_sound_ui import AutoAudioTrack
+class Player(QObject):
+    tracksChanged=Signal()
+    activeTracksChanged=Signal()
+    mediaStatusChanged=Signal()
+    def __init__(self):
+        super().__init__(); self.tracks=[]; self.active=-1; self.calls=[]
+    def audioTracks(self): return self.tracks
+    def activeAudioTrack(self): return self.active
+    def setActiveAudioTrack(self,n):
+        self.calls.append(n); self.active=n; self.activeTracksChanged.emit()
+app=QCoreApplication([])
+p=Player(); guard=AutoAudioTrack(p); app.processEvents()
+assert not p.calls
+p.tracks=[object(),object()]; p.tracksChanged.emit(); app.processEvents()
+assert p.active==0 and p.calls==[0]
+p.setActiveAudioTrack(1); app.processEvents()
+assert p.active==1 and p.calls==[0,1]
+p.active=-1; p.activeTracksChanged.emit(); app.processEvents()
+assert p.active==0 and p.calls==[0,1,0]
+"""
+        result=subprocess.run([sys.executable,'-c',script],cwd=ROOT,env={**os.environ,'QT_QPA_PLATFORM':'offscreen'},capture_output=True,text=True,timeout=15)
+        self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
+
     def test_source_integration(self):
         for filename in ('lolreplay_sound.py','lolreplay_sound_ui.py','lolreplay-ui'):
             ast.parse((ROOT/filename).read_text())
