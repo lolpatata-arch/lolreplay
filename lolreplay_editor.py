@@ -159,7 +159,8 @@ class Editor(QWidget):
         if MEDIA:
             self.video=ClickVideoWidget(); self.video.clicked.connect(lambda:self.play_selection() if self.window.prefs['video_click'] else None); self.video.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Ignored); self.video.setMinimumHeight(72); self.video.setStyleSheet('background:#050505'); l.addWidget(self.video,3)
             from lolreplay_sound_ui import AutoAudioTrack
-            self.player=QMediaPlayer(self); self.auto_audio=AutoAudioTrack(self.player); self.audio=QAudioOutput(self); self.audio.setVolume(.45); self.player.setAudioOutput(self.audio); self.player.setVideoOutput(self.video); self.player.positionChanged.connect(self.position); self.player.playbackStateChanged.connect(self.play_state); self.player.errorOccurred.connect(lambda e,m:self.note.setText(t('Preview: ')+m))
+            from lolreplay_mix_preview import MixedPreview
+            self.player=QMediaPlayer(self); self.auto_audio=AutoAudioTrack(self.player); self.mix_preview=MixedPreview(self.player,lambda message:self.note.setText(message)); self.audio=QAudioOutput(self); self.audio.setVolume(.45); self.player.setAudioOutput(self.audio); self.player.setVideoOutput(self.video); self.player.positionChanged.connect(self.position); self.player.playbackStateChanged.connect(self.play_state); self.player.errorOccurred.connect(lambda e,m:self.note.setText(t('Preview: ')+m))
         else: l.addWidget(lab(t('Preview unavailable. Export is still supported.'),'muted'),1)
         # QVideoWidget is a native video surface: keep it outside scroll areas.
         # Only the ordinary trim controls are scrollable, not the video itself.
@@ -271,7 +272,7 @@ class Editor(QWidget):
             heading=lab(name,'muted'); heading.setTextFormat(Qt.TextFormat.PlainText); heading.setWordWrap(True); layout.addWidget(heading)
             slider=self.slider(layout,100); slider.setAccessibleName(name); self.track_sliders.append(slider)
             if self.player:
-                listen=btn(t('Listen to track'),lambda checked=False,i=i:self.player.setActiveAudioTrack(i)); layout.addWidget(listen)
+                listen=btn(t('Listen to track'),lambda checked=False,i=i:self.mix_preview.listen(i)); layout.addWidget(listen)
             self.track_layout.addWidget(group)
 
     def fullscreen_preview(self):
@@ -325,7 +326,7 @@ class Editor(QWidget):
         for w in (self.start,self.end):
             w.blockSignals(True); w.setRange(0,d); w.blockSignals(False)
         self.set_range(0,d); self.position(0); self.progress.setValue(0); self.request_strip()
-        if self.player: self.player.stop(); self.player.setSource(QUrl.fromLocalFile(str(p)))
+        if self.player: self.mix_preview.load(str(p),a)
         self.note.setText(clock(d)+' · '+t('{0} audio track(s) · drag the handles to trim.',a)); self.controls(); return True
     def set_range(self,a,b,which=None):
         minimum=min(.1,self.total); a=max(0,min(a,self.total)); b=max(0,min(b,self.total))
@@ -346,7 +347,10 @@ class Editor(QWidget):
             else: self.previewing=False; self.player.pause()
     def play_selection(self):
         if not self.player or not self.source or self.busy(): return
-        if self.player.playbackState()==QMediaPlayer.PlaybackState.PlayingState: self.player.pause(); return
+        if self.player.playbackState()==QMediaPlayer.PlaybackState.PlayingState or self.mix_preview.pending is not None: self.pause(); return
+        self.mix_preview.request(self.play_ready)
+    def play_ready(self):
+        if self.busy() or not self.source: return
         self.previewing=True
         if not self.start.value()<=self.player.position()/1000<self.end.value(): self.player.setPosition(round(self.start.value()*1000))
         self.player.play()
@@ -354,9 +358,9 @@ class Editor(QWidget):
         playing=state==QMediaPlayer.PlaybackState.PlayingState; self.play.setText(t('Pause') if playing else t('Play selection')); decorate(self.play,'pause' if playing else 'play',self.window.button_ink())
     def pause(self):
         self.previewing=False
-        if self.player: self.player.pause()
+        if self.player: self.mix_preview.pause()
     def release(self):
-        if self.player: self.player.stop(); self.player.setSource(QUrl())
+        if self.player: self.mix_preview.clear()
         self.stop_strip(); self.source=None; self.total=0.; self.tracks=0; self.build_tracks([]); self.timeline.total=0.; self.timeline.frames=QPixmap(); self.timeline.set_view(1,0); self.timeline.update(); self.title.setText(t('No clip selected')); self.sync_selection(); self.controls()
     def choose_music(self):
         p,_=QFileDialog.getOpenFileName(self,t('Choose local music'),str(Path.home()),'Audio (*.mp3 *.wav *.flac *.ogg *.m4a *.aac *.opus);;All files (*)')
@@ -416,7 +420,7 @@ class Editor(QWidget):
                 target=self.target
                 if self.player: self.player.stop(); self.player.setSource(QUrl())
                 if self.window.player and self.window.preview_path==str(target):
-                    self.window.player.stop(); self.window.player.setSource(QUrl()); self.window.preview_path=None
+                    self.window.mix_preview.clear(); self.window.preview_path=None
                 storage.config_check(target.parent)
                 old_key=library.file_key(self.source)
                 if self.copy_export: storage.publish(self.temp,target,self.library_id)
