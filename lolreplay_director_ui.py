@@ -78,7 +78,8 @@ class Director(QDialog):
         if QMediaPlayer is not None:
             self.video=QVideoWidget(); self.video.setMinimumSize(100,90); self.video.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Expanding)
             from lolreplay_sound_ui import AutoAudioTrack
-            l.addWidget(self.video,1); self.player=QMediaPlayer(self); self.auto_audio=AutoAudioTrack(self.player); self.audio=QAudioOutput(self); self.audio.setVolume(.4)
+            from lolreplay_mix_preview import MixedPreview
+            l.addWidget(self.video,1); self.player=QMediaPlayer(self); self.auto_audio=AutoAudioTrack(self.player); self.mix_preview=MixedPreview(self.player,lambda message:self.status.setText(message)); self.audio=QAudioOutput(self); self.audio.setVolume(.4)
             existing=getattr(window,'audio',None)
             if existing is not None: self.audio.setDevice(existing.device())
             self.player.setAudioOutput(self.audio); self.player.setVideoOutput(self.video)
@@ -209,11 +210,11 @@ class Director(QDialog):
             if idx<0: self.fade.addItem(f"{c['fade']:g} s",c['fade']); idx=self.fade.count()-1
             self.fade.setCurrentIndex(idx); self.track_btn.setEnabled(len(c['tracks'])>1)
             if self.player and self.preview_path!=c['path']:
-                self.player.stop(); self.player.setSource(QUrl.fromLocalFile(c['path'])); self.preview_path=c['path']
+                self.mix_preview.load(c['path']); self.preview_path=c['path']
             if self.player: self.player.pause(); self.player.setPosition(round(c['start']*1000))
         else:
             self.preview_title.setText(t('Select a clip')); self.edit_hint.setText(t('Select a clip in the timeline to edit it.'))
-            if self.player: self.player.stop(); self.player.setSource(QUrl()); self.preview_path=None
+            if self.player: self.mix_preview.clear(); self.preview_path=None
         self.updating=False; self.sequence.data=clips; self.sequence.selected=index; self.sequence.update()
 
     def trim_slider(self,spin,slider,value):
@@ -305,7 +306,10 @@ class Director(QDialog):
     def preview(self):
         if self.loaded<0: return
         if not self.player: self.open_original(); return
-        if self.player.playbackState()==QMediaPlayer.PlaybackState.PlayingState: self.player.pause(); return
+        if self.player.playbackState()==QMediaPlayer.PlaybackState.PlayingState or self.mix_preview.pending is not None: self.mix_preview.pause(); return
+        self.mix_preview.request(self.play_ready)
+    def play_ready(self):
+        if self.loaded<0 or self.work is not None: return
         c=self.history.value['clips'][self.loaded]
         if not c['start']*1000<=self.player.position()<c['end']*1000: self.player.setPosition(round(c['start']*1000))
         self.player.play()
@@ -362,7 +366,7 @@ class Director(QDialog):
         if self.work is not None or not self.history.value['clips']: return
         self.flush_edits()
         try:
-            if self.player: self.player.pause()
+            if self.player: self.mix_preview.pause()
             self.progress.show(); self.cancel_btn.show()
             self.work=tempfile.TemporaryDirectory(prefix='lolreplay-director-ui-')
             job=Path(self.work.name)/'job.json'; model.save(job,self.data())
@@ -413,7 +417,7 @@ class Director(QDialog):
             if not self.publishing: self.cancel()
             return
         if self.discard():
-            if self.player: self.player.stop(); self.player.setSource(QUrl())
+            if self.player: self.mix_preview.shutdown()
             super().reject()
     def closeEvent(self,event):
         event.ignore(); self.reject()
