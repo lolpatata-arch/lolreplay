@@ -163,7 +163,9 @@ def start(cfg):
     output_device=audio.output_device(cfg.get("audio_output","auto")) if routing not in ("apps","auto") or (routing=="auto" and not apps) else None
     # Prepare storage before creating the virtual audio device.
     capture_dir = storage.staging() if cfg.get("library_id") else out
-    mic_device = audio.bridge(resolve_microphone(cfg)) if cfg["microphone"] else None
+    # Diagnostic opt-in: direct physical source without virtual loopback.
+    direct_mic = os.environ.get('LOLREPLAY_DIRECT_MIC') == '1'
+    mic_device = (audio.gsr_device(resolve_microphone(cfg)) if direct_mic else audio.bridge(resolve_microphone(cfg))) if cfg["microphone"] else None
     p = None
     try:
         audio_args = audio.track_args(routing,output_device,mic_device,apps)
@@ -198,7 +200,7 @@ def start(cfg):
                         break
                     raise RuntimeError(f"El grabador terminó (código {p.returncode}). Lee: {LOG}")
                 if is_running():
-                    if mic_device: audio.watch(p.pid)
+                    if mic_device and not direct_mic: audio.watch(p.pid)
                     if type(p.pid) is int:
                         try: games.watch(p.pid)
                         except (OSError,RuntimeError,subprocess.SubprocessError) as exc: print('Game detection unavailable:',exc,flush=True)
