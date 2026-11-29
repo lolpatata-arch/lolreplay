@@ -77,7 +77,8 @@ class Director(QDialog):
         self.player=None
         if QMediaPlayer is not None:
             self.video=QVideoWidget(); self.video.setMinimumSize(100,90); self.video.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Expanding)
-            l.addWidget(self.video,1); self.player=QMediaPlayer(self); self.audio=QAudioOutput(self); self.audio.setVolume(.4)
+            from lolreplay_sound_ui import AutoAudioTrack
+            l.addWidget(self.video,1); self.player=QMediaPlayer(self); self.auto_audio=AutoAudioTrack(self.player); self.audio=QAudioOutput(self); self.audio.setVolume(.4)
             existing=getattr(window,'audio',None)
             if existing is not None: self.audio.setDevice(existing.device())
             self.player.setAudioOutput(self.audio); self.player.setVideoOutput(self.video)
