@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.1 — Audio Rescue (development)
+
+- Prepare a temporary all-track preview on playback request for multitrack clips, copying video and preserving individual audio tracks. Single-track clips play directly; originals are never rewritten. Library, single-clip editor and Director use the same preview mechanism.
+- Recover missing Qt active tracks, debounce device changes, ignore virtual recorder outputs and disable the experimental decoded peak meter by default (opt in with LOLREPLAY_AUDIO_METER=1).
+- Opt-in direct microphone capture via LOLREPLAY_DIRECT_MIC=1 for testing without the virtual bridge. Mixed audio with an explicit physical output and direct microphone was confirmed by the maintainer; the notification conflict still needs independent isolation. No automatic capture-mode migration.
+- Runtime regression tests and desktop verification pending.
+
 ## 2.7.0 — Director
 
 - Add a visual Director workspace from the Editor page: thumbnail library picker, multi-select, selectable timeline, drag-to-reorder and move buttons, automatic trim/volume/zoom/text controls, integrated original-clip preview, separate Music tab and keyboard shortcuts. Supports up to twelve segments, trims, center zoom, literal text overlays, fade-to-black and audio fades. Separate track gains and optional looping local music.
