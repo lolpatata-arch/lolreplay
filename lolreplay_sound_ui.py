@@ -108,7 +108,8 @@ class TrackSelector(QComboBox):
         tracks=self.player.audioTracks()
         for i,meta in enumerate(tracks):
             title=meta.stringValue(QMediaMetaData.Key.Title)
-            name=t('Audio track {0}',i+1)+(' · '+title if title else '')
+            mixed=bool(tracks and tracks[0].stringValue(QMediaMetaData.Key.Title)=='lolreplay_mix')
+            name=t('All audio tracks') if mixed and i==0 else t('Audio track {0}',i if mixed else i+1)+(' · '+title if title else '')
             self.addItem(name,i)
         if not tracks: self.addItem(t('No audio track'),-1)
         self.setEnabled(bool(tracks))
