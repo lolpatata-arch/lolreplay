@@ -21,10 +21,11 @@ class MixedPreview(QObject):
         super().__init__(player); self.player=player; self.status=status
         self.path=None; self.tracks=None; self.ready=False; self.directory=None
         self.job=None; self.pending=None; self.seek_position=0; self.loading=False
+        self.load_timer=QTimer(self); self.load_timer.setSingleShot(True); self.load_timer.timeout.connect(self.load_failed)
         self.player.mediaStatusChanged.connect(self.media_status)
 
     def clear(self):
-        self.pending=None; self.loading=False
+        self.pending=None; self.loading=False; self.load_timer.stop()
         job=self.job; self.job=None
         if job is not None:
             job['proc'].kill()
@@ -103,17 +104,23 @@ class MixedPreview(QObject):
         if not target.is_file() or target.stat().st_size==0:
             directory.cleanup(); self.fallback('Empty audio preview'); return
         self.seek_position=self.player.position(); self.directory=directory; self.ready=True; self.loading=True
-        self.player.stop(); self.player.setSource(QUrl.fromLocalFile(str(target)))
+        self.player.stop(); self.load_timer.start(10000); self.player.setSource(QUrl.fromLocalFile(str(target)))
 
     def media_status(self,status):
         if not self.loading: return
         from PySide6.QtMultimedia import QMediaPlayer
         if status in (QMediaPlayer.MediaStatus.LoadedMedia,QMediaPlayer.MediaStatus.BufferedMedia):
-            self.loading=False; self.player.setActiveAudioTrack(0); self.player.setPosition(self.seek_position)
+            self.loading=False; self.load_timer.stop(); self.player.setActiveAudioTrack(0); self.player.setPosition(self.seek_position)
             self.status(t('All audio tracks ready')); self.complete()
         elif status==QMediaPlayer.MediaStatus.InvalidMedia:
-            self.loading=False; self.ready=True; self.player.setSource(QUrl.fromLocalFile(self.path))
-            self.status(t('Mixed preview unavailable; select an individual track.')); self.complete()
+            self.load_failed()
+
+    def load_failed(self):
+        if not self.loading: return
+        self.loading=False; self.load_timer.stop(); self.ready=True
+        self.player.setSource(QUrl.fromLocalFile(self.path))
+        if self.directory is not None: self.directory.cleanup(); self.directory=None
+        self.status(t('Mixed preview unavailable; select an individual track.')); self.complete()
 
     def complete(self):
         callback=self.pending; self.pending=None
