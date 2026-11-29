@@ -1,5 +1,6 @@
 """Independent playback routing, clip track selection and on-demand desktop mixer."""
 import json
+import os
 import math
 import struct
 import time
@@ -20,6 +21,30 @@ except (ImportError,OSError):
 def device_id(device):
     return bytes(device.id()).hex()
 
+
+def virtual_output(device):
+    return b'lolreplay_' in bytes(device.id()).lower() or 'lolreplay_' in device.description().lower()
+
+
+class AutoAudioTrack(QObject):
+    """Recover a missing active track when Qt finishes loading a source."""
+    def __init__(self,player):
+        super().__init__(player); self.player=player; self.pending=False; self.selecting=False
+        player.tracksChanged.connect(self.schedule)
+        player.mediaStatusChanged.connect(self.schedule)
+        player.activeTracksChanged.connect(self.schedule)
+        self.schedule()
+    def schedule(self,*_):
+        if not self.pending and not self.selecting:
+            self.pending=True; QTimer.singleShot(0,self.ensure)
+    def ensure(self):
+        self.pending=False
+        tracks=self.player.audioTracks()
+        if not tracks or 0<=self.player.activeAudioTrack()<len(tracks): return
+        self.selecting=True
+        try: self.player.setActiveAudioTrack(0)
+        finally: self.selecting=False
+
 class PlaybackRouting(QObject):
     def __init__(self,parent,outputs,preference,changed):
         super().__init__(parent)
@@ -27,21 +52,25 @@ class PlaybackRouting(QObject):
         self.preference=device_preference(preference)
         self.changed=changed
         self.media=QMediaDevices(self) if QMediaDevices is not None and self.outputs else None
-        if self.media: self.media.audioOutputsChanged.connect(self.refresh)
+        self.timer=QTimer(self); self.timer.setSingleShot(True); self.timer.setInterval(250); self.timer.timeout.connect(self.refresh)
+        if self.media: self.media.audioOutputsChanged.connect(self.schedule)
         self.refresh()
 
+    def schedule(self): self.timer.start()
+
     def devices(self):
-        return {device_id(d):d for d in self.media.audioOutputs() if not d.isNull()} if self.media else {}
+        return {device_id(d):d for d in self.media.audioOutputs() if not d.isNull() and not virtual_output(d)} if self.media else {}
 
     def refresh(self):
         devices=self.devices()
         default=self.media.defaultAudioOutput() if self.media else None
-        key,missing=resolve_output(self.preference,devices,device_id(default) if default is not None and not default.isNull() else '')
+        key,missing=resolve_output(self.preference,devices,device_id(default) if default is not None and not default.isNull() and not virtual_output(default) else '')
         target=devices.get(key)
-        if target is None and default is not None and not default.isNull(): target=default
+        if target is None and default is not None and not default.isNull() and not virtual_output(default): target=default
+        if target is None and devices: target=next(iter(devices.values()))
         if target is not None:
             for output in self.outputs:
-                if output.device()!=target: output.setDevice(target)
+                if device_id(output.device())!=device_id(target): output.setDevice(target)
         desc=target.description() if target is not None else t('No playback device')
         self.changed(desc,missing)
 
@@ -61,13 +90,17 @@ class TrackSelector(QComboBox):
     def __init__(self,player,parent=None):
         super().__init__(parent)
         self.player=player
+        self.auto_track=AutoAudioTrack(player)
         self.setAccessibleName(t('Playback audio track'))
         self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.setMinimumContentsLength(8)
         self.currentIndexChanged.connect(self.select_track)
-        player.tracksChanged.connect(self.refresh)
-        player.activeTracksChanged.connect(self.refresh)
+        self.refresh_timer=QTimer(self); self.refresh_timer.setSingleShot(True); self.refresh_timer.timeout.connect(self.refresh)
+        player.tracksChanged.connect(self.schedule_refresh)
+        player.activeTracksChanged.connect(self.schedule_refresh)
         self.refresh()
+
+    def schedule_refresh(self): self.refresh_timer.start(0)
 
     def refresh(self):
         self.blockSignals(True)
@@ -97,7 +130,7 @@ class PlaybackMeter(QProgressBar):
         self.setToolTip(t('Decoded audio peak before playback volume'))
         self.setMaximumHeight(8)
         self.player=player; self.last=0.; self.buffer=None
-        if QAudioBufferOutput is not None and hasattr(player,'setAudioBufferOutput'):
+        if os.environ.get('LOLREPLAY_AUDIO_METER')=='1' and QAudioBufferOutput is not None and hasattr(player,'setAudioBufferOutput'):
             self.buffer=QAudioBufferOutput(self)
             self.buffer.audioBufferReceived.connect(self.sample)
             player.setAudioBufferOutput(self.buffer)
