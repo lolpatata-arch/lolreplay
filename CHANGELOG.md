@@ -1,11 +1,11 @@
 # Changelog
 
-## 2.7.1 — Audio Rescue (development)
+## 2.7.1 — Audio Rescue
 
 - Prepare a temporary all-track preview on playback request for multitrack clips, copying video and preserving individual audio tracks. Single-track clips play directly; originals are never rewritten. Library, single-clip editor and Director use the same preview mechanism.
 - Recover missing Qt active tracks, debounce device changes, ignore virtual recorder outputs and disable the experimental decoded peak meter by default (opt in with LOLREPLAY_AUDIO_METER=1).
 - Opt-in direct microphone capture via LOLREPLAY_DIRECT_MIC=1 for testing without the virtual bridge. Mixed audio with an explicit physical output and direct microphone was confirmed by the maintainer; the notification conflict still needs independent isolation. No automatic capture-mode migration.
-- Runtime regression tests and desktop verification pending.
+- The maintainer confirmed correct playback after testing the updated branch and requested publication. The new automated regression tests and full suite have not yet been confirmed for this release.
 
 ## 2.7.0 — Director
 
