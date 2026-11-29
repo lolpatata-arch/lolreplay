@@ -3730,3 +3730,10 @@ for _key,_value in {
 CATALOG.setdefault('Finishing export safely…',{})
 for _locale in LANGUAGES:
     if _locale!='en_US': CATALOG['Finishing export safely…'].setdefault(_locale,'Finalizando exportación de forma segura…' if _locale=='es_ES' else 'Finishing export safely…')
+
+# Mixed audio preview.
+for _key,_value in {"All audio tracks":"Todas las pistas de audio","Preparing all audio tracks…":"Preparando todas las pistas de audio…","All audio tracks ready":"Todas las pistas listas","Mixed preview unavailable; select an individual track.":"Mezcla no disponible; selecciona una pista individual."}.items():
+    _entry=CATALOG.setdefault(_key,{})
+    _entry.setdefault('es_ES',_value)
+    for _locale in LANGUAGES:
+        if _locale!='en_US': _entry.setdefault(_locale,_key)
