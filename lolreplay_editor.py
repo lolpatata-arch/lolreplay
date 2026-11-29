@@ -158,7 +158,8 @@ class Editor(QWidget):
         area=QSplitter(Qt.Orientation.Horizontal); self.area=area; area.setChildrenCollapsible(False); left=QFrame(); left.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Ignored); left.setMinimumSize(120,150); left.setObjectName('editorStage'); self.left_pane=left; l=QVBoxLayout(left); self.left_layout=l; l.setContentsMargins(4,4,4,4); l.setSpacing(9)
         if MEDIA:
             self.video=ClickVideoWidget(); self.video.clicked.connect(lambda:self.play_selection() if self.window.prefs['video_click'] else None); self.video.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Ignored); self.video.setMinimumHeight(72); self.video.setStyleSheet('background:#050505'); l.addWidget(self.video,3)
-            self.player=QMediaPlayer(self); self.audio=QAudioOutput(self); self.audio.setVolume(.45); self.player.setAudioOutput(self.audio); self.player.setVideoOutput(self.video); self.player.positionChanged.connect(self.position); self.player.playbackStateChanged.connect(self.play_state); self.player.errorOccurred.connect(lambda e,m:self.note.setText(t('Preview: ')+m))
+            from lolreplay_sound_ui import AutoAudioTrack
+            self.player=QMediaPlayer(self); self.auto_audio=AutoAudioTrack(self.player); self.audio=QAudioOutput(self); self.audio.setVolume(.45); self.player.setAudioOutput(self.audio); self.player.setVideoOutput(self.video); self.player.positionChanged.connect(self.position); self.player.playbackStateChanged.connect(self.play_state); self.player.errorOccurred.connect(lambda e,m:self.note.setText(t('Preview: ')+m))
         else: l.addWidget(lab(t('Preview unavailable. Export is still supported.'),'muted'),1)
         # QVideoWidget is a native video surface: keep it outside scroll areas.
         # Only the ordinary trim controls are scrollable, not the video itself.
