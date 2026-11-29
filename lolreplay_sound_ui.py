@@ -67,7 +67,7 @@ class PlaybackRouting(QObject):
         key,missing=resolve_output(self.preference,devices,device_id(default) if default is not None and not default.isNull() and not virtual_output(default) else '')
         target=devices.get(key)
         if target is None and default is not None and not default.isNull() and not virtual_output(default): target=default
-        if target is None and devices: target=next(iter(devices.values()))
+        # During transient default-device changes keep the existing output.
         if target is not None:
             for output in self.outputs:
                 if device_id(output.device())!=device_id(target): output.setDevice(target)
