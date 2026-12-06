@@ -31,7 +31,8 @@ def validate_config(cfg):
     if cfg.get('rate_control','auto') not in ('auto','cbr','cqp'): raise ValueError('Invalid rate control')
     token=cfg.get('library_id')
     if token is not None and (not isinstance(token,str) or len(token)!=32 or any(c not in '0123456789abcdef' for c in token)): raise ValueError('Invalid library ID; repair the configuration before use')
-    return cfg
+    from lolreplay_mic import validate
+    return validate(cfg)
 
 def read_config():
     try: return validate_config(json.loads(CONFIG.read_text())) if CONFIG.exists() else {}
