@@ -3737,3 +3737,121 @@ for _key,_value in {"All audio tracks":"Todas las pistas de audio","Preparing al
     _entry.setdefault('es_ES',_value)
     for _locale in LANGUAGES:
         if _locale!='en_US': _entry.setdefault(_locale,_key)
+
+
+# Mic Clean controls. Preserve existing translations where a key is shared.
+for _key,_translations in {
+    "Microphone filters": {
+        "es_ES": "Filtros de micrófono",
+        "fr_FR": "Filtres du microphone",
+        "de_DE": "Mikrofonfilter",
+        "ru_RU": "Фильтры микрофона",
+        "pl_PL": "Filtry mikrofonu",
+        "ja_JP": "マイクフィルター",
+        "zh_CN": "麦克风滤镜",
+        "it_IT": "Filtri microfono"
+    },
+    "Test microphone: speak for 5 seconds, then hear raw and filtered": {
+        "es_ES": "Probar micro: habla 5 segundos y escucha el original y el filtrado",
+        "fr_FR": "Test du micro : parlez 5 secondes, puis écoutez les deux versions",
+        "de_DE": "Mikrofontest: 5 Sekunden sprechen, dann Original und Filter anhören",
+        "ru_RU": "Тест микрофона: говорите 5 секунд, затем прослушайте обе версии",
+        "pl_PL": "Test mikrofonu: mów przez 5 sekund, potem odsłuchaj obie wersje",
+        "ja_JP": "マイクテスト：5秒間話し、原音と処理後の音を確認",
+        "zh_CN": "麦克风测试：说话5秒，然后试听原始和处理后的声音",
+        "it_IT": "Test microfono: parla per 5 secondi, poi ascolta entrambe le versioni"
+    },
+    "Gentle": {
+        "es_ES": "Suave",
+        "fr_FR": "Léger",
+        "de_DE": "Sanft",
+        "ru_RU": "Мягкий",
+        "pl_PL": "Łagodny",
+        "ja_JP": "弱",
+        "zh_CN": "轻度",
+        "it_IT": "Leggero"
+    },
+    "Balanced": {
+        "es_ES": "Equilibrado",
+        "fr_FR": "Équilibré",
+        "de_DE": "Ausgewogen",
+        "ru_RU": "Сбалансированный",
+        "pl_PL": "Zrównoważony",
+        "ja_JP": "標準",
+        "zh_CN": "均衡",
+        "it_IT": "Bilanciato"
+    },
+    "RNNoise (local model)": {
+        "es_ES": "RNNoise (modelo local)",
+        "fr_FR": "RNNoise (modèle local)",
+        "de_DE": "RNNoise (lokales Modell)",
+        "ru_RU": "RNNoise (локальная модель)",
+        "pl_PL": "RNNoise (model lokalny)",
+        "ja_JP": "RNNoise（ローカルモデル）",
+        "zh_CN": "RNNoise（本地模型）",
+        "it_IT": "RNNoise (modello locale)"
+    },
+    "Noise reduction on saved clips only": {
+        "es_ES": "Reducción de ruido solo en clips guardados",
+        "fr_FR": "Réduction du bruit uniquement sur les clips enregistrés",
+        "de_DE": "Rauschminderung nur bei gespeicherten Clips",
+        "ru_RU": "Шумоподавление только в сохранённых клипах",
+        "pl_PL": "Redukcja szumów tylko w zapisanych klipach",
+        "ja_JP": "保存したクリップのみノイズ低減",
+        "zh_CN": "仅对已保存的片段降噪",
+        "it_IT": "Riduzione rumore solo sui clip salvati"
+    },
+    "Noise gate threshold (dB)": {
+        "es_ES": "Umbral de puerta de ruido (dB)",
+        "fr_FR": "Seuil du noise gate (dB)",
+        "de_DE": "Noise-Gate-Schwelle (dB)",
+        "ru_RU": "Порог шумового гейта (дБ)",
+        "pl_PL": "Próg bramki szumów (dB)",
+        "ja_JP": "ノイズゲートのしきい値（dB）",
+        "zh_CN": "噪声门阈值（dB）",
+        "it_IT": "Soglia noise gate (dB)"
+    },
+    "Original clip": {
+        "es_ES": "Clip original",
+        "fr_FR": "Clip original",
+        "de_DE": "Originalclip",
+        "ru_RU": "Исходный клип",
+        "pl_PL": "Oryginalny klip",
+        "ja_JP": "元のクリップ",
+        "zh_CN": "原始片段",
+        "it_IT": "Clip originale"
+    },
+    "Keep an additional unfiltered copy of every clip?": {
+        "es_ES": "¿Conservar una copia adicional sin filtrar de cada clip?",
+        "fr_FR": "Conserver une copie non filtrée de chaque clip ?",
+        "de_DE": "Eine zusätzliche ungefilterte Kopie jedes Clips behalten?",
+        "ru_RU": "Сохранять дополнительную копию каждого клипа без фильтра?",
+        "pl_PL": "Zachować dodatkową kopię każdego klipu bez filtrów?",
+        "ja_JP": "各クリップの未処理コピーも保存しますか？",
+        "zh_CN": "是否为每个片段保留额外的未处理副本？",
+        "it_IT": "Conservare una copia non filtrata di ogni clip?"
+    },
+    "Choose local RNNoise model": {
+        "es_ES": "Elegir modelo RNNoise local",
+        "fr_FR": "Choisir un modèle RNNoise local",
+        "de_DE": "Lokales RNNoise-Modell wählen",
+        "ru_RU": "Выберите локальную модель RNNoise",
+        "pl_PL": "Wybierz lokalny model RNNoise",
+        "ja_JP": "ローカルRNNoiseモデルを選択",
+        "zh_CN": "选择本地RNNoise模型",
+        "it_IT": "Scegli un modello RNNoise locale"
+    },
+    "RNNoise models (*.rnnn);;All files (*)": {
+        "es_ES": "Modelos RNNoise (*.rnnn);;Todos los archivos (*)",
+        "fr_FR": "Modèles RNNoise (*.rnnn);;Tous les fichiers (*)",
+        "de_DE": "RNNoise-Modelle (*.rnnn);;Alle Dateien (*)",
+        "ru_RU": "Модели RNNoise (*.rnnn);;Все файлы (*)",
+        "pl_PL": "Modele RNNoise (*.rnnn);;Wszystkie pliki (*)",
+        "ja_JP": "RNNoiseモデル (*.rnnn);;すべてのファイル (*)",
+        "zh_CN": "RNNoise模型 (*.rnnn);;所有文件 (*)",
+        "it_IT": "Modelli RNNoise (*.rnnn);;Tutti i file (*)"
+    }
+}.items():
+    _entry=CATALOG.setdefault(_key,{})
+    for _locale,_translation in _translations.items():
+        if _entry.get(_locale,_key)==_key: _entry[_locale]=_translation
