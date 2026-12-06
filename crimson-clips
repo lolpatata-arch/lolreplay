@@ -10,6 +10,7 @@ import argparse
 import fcntl
 import lolreplay_performance as perf
 import lolreplay_audio as audio
+import lolreplay_mic as micfx
 import lolreplay_compositor as compositor
 import lolreplay_storage as storage
 import lolreplay_games as games
@@ -28,12 +29,17 @@ APP = "Crimson Clips"
 CONFIG = Path.home() / ".config" / "crimson-clips" / "config.json"
 LOG = Path.home() / ".local" / "state" / "crimson-clips" / "recorder.log"
 SOCKET = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "crimson-clips.sock"
+MIC_STATE = SOCKET.with_suffix('.mic.json')
 DEFAULT = {
     "save_seconds": 30,
     "buffer_seconds": 1200,
     "fps": 60,
     "bitrate_kbps": 12000,
     "microphone": False,
+    "mic_filter": "off",
+    "mic_threshold_db": -45,
+    "mic_keep_raw": False,
+    "mic_model": "",
     "microphone_source": "auto",  # Identificador de dispositivo de GSR o auto para pactl
     "audio_output": "auto",
     "audio_mode": "mixed",
@@ -152,6 +158,7 @@ def start(cfg):
     target = compositor.capture(cfg)
     # Usar un identificador real: default_input puede cambiar de dispositivo al vuelo.
     audio.cleanup()
+    MIC_STATE.unlink(missing_ok=True)
     routing=cfg.get("audio_mode","mixed")
     apps=cfg.get("audio_apps",[])
     if routing=="auto":
@@ -200,6 +207,8 @@ def start(cfg):
                         break
                     raise RuntimeError(f"El grabador terminó (código {p.returncode}). Lee: {LOG}")
                 if is_running():
+                    if micfx.enabled(cfg):
+                        MIC_STATE.write_text(json.dumps({'pid':p.pid,'identity':audio.proc_identity(p.pid),'tracks':len(audio_args)//2}))
                     if mic_device and not direct_mic: audio.watch(p.pid)
                     if type(p.pid) is int:
                         try: games.watch(p.pid)
@@ -235,6 +244,24 @@ def save(cfg, seconds):
     if not cfg.get("library_id"): output_check(cfg)
     game=games.recent_game(seconds)
     clip = ipc("save-replay", seconds, checked=True)
+    if micfx.enabled(cfg) and clip:
+        try:
+            source=Path(clip).resolve(strict=True)
+            expected_dir=storage.staging() if cfg.get("library_id") else output_check(cfg)
+            if source.parent!=expected_dir.resolve() or source.suffix.lower()!='.mp4':
+                raise ValueError('Unexpected microphone filter input')
+            session=json.loads(MIC_STATE.read_text())
+            if not session.get('identity') or audio.proc_identity(session['pid'])!=session['identity']:
+                raise ValueError('Microphone track layout unavailable; restart replay')
+            raw=micfx.process_clip(source,cfg,session['tracks'])
+            if raw is not None:
+                if cfg.get('library_id'):
+                    try: storage.publish(raw,output_check(cfg)/raw.name,cfg['library_id'])
+                    except (OSError,ValueError,RuntimeError) as exc: print('Original retained locally:',raw,exc,file=sys.stderr)
+                else: print('Original retained:',raw)
+        except (OSError,ValueError,RuntimeError,KeyError,TypeError,subprocess.SubprocessError) as exc:
+            print('Microphone filter skipped; original clip retained:',exc,file=sys.stderr)
+            alert('lolreplay: microphone filter skipped',str(exc))
     if cfg.get("library_id"):
         source=Path(clip).resolve()
         if source.parent!=storage.staging().resolve() or not source.is_file():
@@ -260,6 +287,7 @@ def save(cfg, seconds):
 def stop():
     if not is_running():
         audio.cleanup()
+        MIC_STATE.unlink(missing_ok=True)
         print("ℹ️ Replay no activo")
         return 0
     ipc('stop', checked=True)
@@ -268,12 +296,13 @@ def stop():
         time.sleep(.25)
     else: raise RuntimeError('El grabador todavía está activo. No se ha desmontado el audio; reintenta Stop.')
     audio.cleanup()
+    MIC_STATE.unlink(missing_ok=True)
     print("⏹️ Replay detenido")
     return 0
 
 
 def doctor(cfg):
-    print("=== LOLREPLAY 2.7.1 / DIAGNÓSTICO ===")
+    print("=== LOLREPLAY 2.8.0 / DIAGNÓSTICO ===")
     print("Compositor:", compositor.detect())
     print("Capture:", compositor.capture(cfg))
     print("Sesión:", os.environ.get("XDG_SESSION_TYPE", "(desconocida)"))
@@ -328,7 +357,7 @@ def temporary_bind():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="lolreplay 2.7.1 - Replay local para Hyprland y Niri")
+    parser = argparse.ArgumentParser(description="lolreplay 2.8.0 - Replay local para Hyprland y Niri")
     sub = parser.add_subparsers(dest="command", required=True)
     for cmd in ("start", "stop", "status", "doctor", "bind-temporary", "config"):
         sub.add_parser(cmd)
@@ -349,6 +378,12 @@ def main():
     dur.add_argument("seconds", type=int)
     mic = sub.add_parser("mic", help="Activar o desactivar micrófono; requiere reiniciar replay")
     mic.add_argument("state", choices=("on", "off"))
+    fx = sub.add_parser("mic-filter",help="Configure clip microphone noise reduction")
+    fx.add_argument("profile",choices=micfx.PROFILES)
+    fx.add_argument("--threshold",type=int,default=-45)
+    fx.add_argument("--keep-raw",action="store_true")
+    fx.add_argument("--model",default="")
+    sub.add_parser("mic-preview",help="Record 5 seconds and play raw then filtered mic")
     source = sub.add_parser("mic-source", help="Elegir micrófono concreto (o auto)")
     source.add_argument("device")
     output = sub.add_parser("audio-output", help="Select recorded playback device (or auto)")
@@ -371,7 +406,7 @@ def main():
                 except BlockingIOError:
                     if time.monotonic()>=deadline: raise RuntimeError('Otra operación de lolreplay sigue en curso. Reintenta en unos segundos.')
                     time.sleep(.1)
-        if args.command in ("mic","mic-source","audio-output","audio-mode","directory","niri-capture","profile","buffer","rate-control") and is_running():
+        if args.command in ("mic","mic-source","mic-filter","mic-preview","audio-output","audio-mode","directory","niri-capture","profile","buffer","rate-control") and is_running():
             raise RuntimeError("Stop replay before changing capture, audio or storage (buffer will reset).")
         # Status and stop must work even if the settings file is damaged.
         if args.command == 'status':
@@ -418,6 +453,20 @@ def main():
             if is_running():
                 print("⚠️ Para aplicar: crimson-clips stop; crimson-clips start")
             return 0
+        if args.command == "mic-filter":
+            cfg.update(mic_filter=args.profile,mic_threshold_db=args.threshold,mic_keep_raw=args.keep_raw,mic_model=args.model)
+            micfx.validate(cfg)
+            if args.profile!='off' and cfg.get('audio_mode')=='mixed':
+                raise ValueError('Choose separate, automatic or selected application tracks first')
+            if args.profile=='rnnoise':
+                import tempfile
+                with tempfile.TemporaryDirectory() as work: micfx.prepare_model(cfg,Path(work))
+            config_save(cfg)
+            print('Microphone filter:',args.profile)
+            return 0
+        if args.command == "mic-preview":
+            micfx.preview(resolve_microphone(cfg),cfg)
+            return 0
         if args.command == "mic-source":
             cfg["microphone_source"] = args.device
             # Validar antes de cambiar la configuración guardada.
@@ -432,6 +481,8 @@ def main():
             names=audio.app_names(args.apps)
             if args.mode=="apps" and not names: raise ValueError("Select at least one application")
             if args.mode!="apps" and names: raise ValueError("Application names require apps mode")
+            if args.mode=="mixed" and cfg.get("mic_filter","off")!="off":
+                raise ValueError("Disable microphone filtering before selecting mixed audio")
             cfg["audio_mode"]=args.mode
             if args.mode=="apps": cfg["audio_apps"]=names
             config_save(storage.validate_config(cfg))

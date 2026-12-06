@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.8.0 — Mic Clean
+
+- Optional microphone-only processing when saving clips with independent audio tracks. Gentle and balanced noise reduction, adjustable downward gate, optional local FFmpeg RNNoise model. Off by default; no continuous processing during capture.
+- Copy video and other audio tracks without re-encoding; optional additional original clip. Unexpected track layout or filter failure keeps the original clip. Mixed audio is not filtered.
+- Audio routing settings and explicit five-second raw/filtered microphone playback test (requires FFmpeg PulseAudio input and paplay). No desktop audio changes.
+- Candidate pending full test suite and real desktop validation. Not yet a stable release.
+
 ## 2.7.1 — Audio Rescue
 
 - Prepare a temporary all-track preview on playback request for multitrack clips, copying video and preserving individual audio tracks. Single-track clips play directly; originals are never rewritten. Library, single-clip editor and Director use the same preview mechanism.

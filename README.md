@@ -193,3 +193,9 @@ Project direction, feature decisions and live testing: lolreplay's creator and c
 Thanks to the GPU Screen Recorder, FFmpeg, Qt/PySide6, PipeWire, Hyprland and Niri projects. These are separate dependencies with their own licenses and are not bundled here.
 
 The software is distributed under the [MIT License](LICENSE). The emblem is AI-generated for lolreplay, inspired by gaming visual aesthetics; it replaces the previous FreeBSD-derived artwork, which is not included. No affiliation with FreeBSD, ASUS ROG or the dependency projects is implied. No trademark clearance is claimed.
+
+### Microphone filters (2.8 candidate)
+
+In Settings → Audio routing, stop replay, select independent audio tracks, then choose Microphone filters. Gentle is a conservative starting point. Lower the threshold if quiet speech gets attenuated. RNNoise requires a compatible local `.rnnn` model; no model is downloaded automatically. The microphone test plays the original sample first, then the filtered one. Filtering happens only on save; existing clips are untouched. Optional raw copies use extra disk space.
+
+CLI: `lolreplay mic-filter gentle --threshold -45`, `lolreplay mic-preview`, `lolreplay mic-filter off`.
