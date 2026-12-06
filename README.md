@@ -199,3 +199,7 @@ The software is distributed under the [MIT License](LICENSE). The emblem is AI-g
 In Settings → Audio routing, stop replay, select independent audio tracks, then choose Microphone filters. Gentle is a conservative starting point. Lower the threshold if quiet speech gets attenuated. RNNoise requires a compatible local `.rnnn` model; no model is downloaded automatically. The microphone test plays the original sample first, then the filtered one. Filtering happens only on save; existing clips are untouched. Optional raw copies use extra disk space.
 
 CLI: `lolreplay mic-filter gentle --threshold -45`, `lolreplay mic-preview`, `lolreplay mic-filter off`.
+
+### Neural voice filtering (2.8.1 candidate)
+
+On Arch install `noise-suppression-for-voice` from the official repositories. Native RNNoise uses its embedded model and voice activity detection. Stop replay, then run `lolreplay mic-filter rnnoise --vad 85 --grace 180 --lookback 60 --keep-raw` and `lolreplay mic-preview`. Lower VAD if speech is cut; higher VAD can reject more non-voice sounds. Other profiles and the optional legacy `--model` remain available. No desktop routing changes. Real-world noise rejection and latency need desktop verification.

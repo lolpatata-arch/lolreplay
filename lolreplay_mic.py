@@ -9,6 +9,7 @@ import tempfile
 import uuid
 
 PROFILES = ('off', 'gentle', 'balanced', 'rnnoise')
+PLUGIN = Path('/usr/lib/ladspa/librnnoise_ladspa.so')
 
 def validate(cfg):
     profile=cfg.get('mic_filter','off')
@@ -16,6 +17,10 @@ def validate(cfg):
     threshold=cfg.get('mic_threshold_db',-45)
     if type(threshold) is not int or not -65<=threshold<=-25: raise ValueError('Microphone threshold must be -65 to -25 dB')
     if type(cfg.get('mic_keep_raw',False)) is not bool: raise ValueError('Invalid original clip preference')
+    for key,default,low,high in [('mic_vad',85,0,99),('mic_grace_ms',180,0,1000),('mic_lookback_ms',60,0,200)]:
+        value=cfg.get(key,default)
+        if type(value) is not int or not low<=value<=high:
+            raise ValueError(f'Invalid {key}: expected {low}–{high}')
     model=cfg.get('mic_model','')
     if not isinstance(model,str) or '\x00' in model: raise ValueError('Invalid RNNoise model path')
     return cfg
@@ -27,12 +32,20 @@ def filter_chain(cfg):
     validate(cfg)
     profile=cfg.get('mic_filter','off')
     if profile=='off': return 'anull'
+    if profile=='rnnoise' and not cfg.get('mic_model'):
+        controls=f"c0={cfg.get('mic_vad',85)}|c1={cfg.get('mic_grace_ms',180)}|c2={cfg.get('mic_lookback_ms',60)}|c3=0|c4=0"
+        return f'aformat=sample_rates=48000:channel_layouts=mono,highpass=f=80,ladspa=file={PLUGIN}:plugin=noise_suppressor_mono:controls={controls}:latency=1'
     threshold=10**(cfg.get('mic_threshold_db',-45)/20)
     denoise={'gentle':'afftdn=nr=6:nf=-50','balanced':'afftdn=nr=12:nf=-50','rnnoise':'arnndn=m=model.rnnn:mix=0.85'}[profile]
     return f'highpass=f=80,{denoise},agate=threshold={threshold:.8f}:ratio=2:range=0.125:attack=5:release=250'
 
 def prepare_model(cfg,work):
-    if cfg.get('mic_filter')=='rnnoise':
+    if cfg.get('mic_filter')=='rnnoise' and not cfg.get('mic_model'):
+        if not PLUGIN.is_file():
+            raise RuntimeError('RNNoise plugin missing: install noise-suppression-for-voice (Arch)')
+        p=subprocess.run(['ffmpeg','-nostdin','-v','error','-f','lavfi','-i','anullsrc=r=48000:cl=mono','-t','0.5','-af',filter_chain(cfg),'-f','null','-'],capture_output=True,text=True,timeout=10)
+        if p.returncode: raise RuntimeError('RNNoise unavailable: '+p.stderr[-500:])
+    elif cfg.get('mic_filter')=='rnnoise':
         model=Path(cfg.get('mic_model','')).expanduser().resolve(strict=True)
         if not model.is_file() or not 0<model.stat().st_size<=32*1024*1024:
             raise ValueError('Choose a valid local FFmpeg RNNoise model')
@@ -98,5 +111,7 @@ def preview(source,cfg):
         prepare_model(cfg,work)
         subprocess.run(['ffmpeg','-nostdin','-v','error','-f','pulse','-i',source,'-t','5','-ar','48000',str(raw)],check=True,timeout=10)
         subprocess.run(['ffmpeg','-nostdin','-v','error','-i',str(raw),'-af',filter_chain(cfg),str(filtered)],cwd=work,check=True,timeout=10)
-        for path in (raw,filtered):
-            subprocess.run(['paplay',str(path)],check=True,timeout=9)
+        print('A: original microphone',flush=True)
+        subprocess.run(['paplay',str(raw)],check=True,timeout=9)
+        print('B: filtered microphone ('+cfg.get('mic_filter','off')+')',flush=True)
+        subprocess.run(['paplay',str(filtered)],check=True,timeout=9)

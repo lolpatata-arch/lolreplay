@@ -40,6 +40,9 @@ DEFAULT = {
     "mic_threshold_db": -45,
     "mic_keep_raw": False,
     "mic_model": "",
+    "mic_vad": 85,
+    "mic_grace_ms": 180,
+    "mic_lookback_ms": 60,
     "microphone_source": "auto",  # Identificador de dispositivo de GSR o auto para pactl
     "audio_output": "auto",
     "audio_mode": "mixed",
@@ -302,7 +305,7 @@ def stop():
 
 
 def doctor(cfg):
-    print("=== LOLREPLAY 2.8.0 / DIAGNÓSTICO ===")
+    print("=== LOLREPLAY 2.8.1 / DIAGNÓSTICO ===")
     print("Compositor:", compositor.detect())
     print("Capture:", compositor.capture(cfg))
     print("Sesión:", os.environ.get("XDG_SESSION_TYPE", "(desconocida)"))
@@ -357,7 +360,7 @@ def temporary_bind():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="lolreplay 2.8.0 - Replay local para Hyprland y Niri")
+    parser = argparse.ArgumentParser(description="lolreplay 2.8.1 - Replay local para Hyprland y Niri")
     sub = parser.add_subparsers(dest="command", required=True)
     for cmd in ("start", "stop", "status", "doctor", "bind-temporary", "config"):
         sub.add_parser(cmd)
@@ -382,7 +385,10 @@ def main():
     fx.add_argument("profile",choices=micfx.PROFILES)
     fx.add_argument("--threshold",type=int,default=-45)
     fx.add_argument("--keep-raw",action="store_true")
-    fx.add_argument("--model",default="")
+    fx.add_argument("--model",default="",help="Optional legacy FFmpeg model; default uses system RNNoise")
+    fx.add_argument("--vad",type=int,default=85)
+    fx.add_argument("--grace",type=int,default=180)
+    fx.add_argument("--lookback",type=int,default=60)
     sub.add_parser("mic-preview",help="Record 5 seconds and play raw then filtered mic")
     source = sub.add_parser("mic-source", help="Elegir micrófono concreto (o auto)")
     source.add_argument("device")
@@ -454,7 +460,7 @@ def main():
                 print("⚠️ Para aplicar: crimson-clips stop; crimson-clips start")
             return 0
         if args.command == "mic-filter":
-            cfg.update(mic_filter=args.profile,mic_threshold_db=args.threshold,mic_keep_raw=args.keep_raw,mic_model=args.model)
+            cfg.update(mic_filter=args.profile,mic_threshold_db=args.threshold,mic_keep_raw=args.keep_raw,mic_model=args.model,mic_vad=args.vad,mic_grace_ms=args.grace,mic_lookback_ms=args.lookback)
             micfx.validate(cfg)
             if args.profile!='off' and cfg.get('audio_mode')=='mixed':
                 raise ValueError('Choose separate, automatic or selected application tracks first')

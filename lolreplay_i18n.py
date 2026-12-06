@@ -3855,3 +3855,37 @@ for _key,_translations in {
     _entry=CATALOG.setdefault(_key,{})
     for _locale,_translation in _translations.items():
         if _entry.get(_locale,_key)==_key: _entry[_locale]=_translation
+
+# RNNoise voice detection settings.
+CATALOG.update({
+    "RNNoise (voice detection)": {
+        "es_ES": "RNNoise (detección de voz)",
+        "fr_FR": "RNNoise (détection vocale)",
+        "de_DE": "RNNoise (Spracherkennung)",
+        "ru_RU": "RNNoise (детекция речи)",
+        "pl_PL": "RNNoise (wykrywanie mowy)",
+        "ja_JP": "RNNoise（音声検出）",
+        "zh_CN": "RNNoise（语音检测）",
+        "it_IT": "RNNoise (rilevamento voce)"
+    },
+    "Voice detection threshold (%)": {
+        "es_ES": "Umbral de detección de voz (%)",
+        "fr_FR": "Seuil de détection vocale (%)",
+        "de_DE": "Spracherkennungsschwelle (%)",
+        "ru_RU": "Порог детекции речи (%)",
+        "pl_PL": "Próg wykrywania mowy (%)",
+        "ja_JP": "音声検出しきい値（%）",
+        "zh_CN": "语音检测阈值（%）",
+        "it_IT": "Soglia di rilevamento voce (%)"
+    },
+    "Voice release time (ms)": {
+        "es_ES": "Tiempo de cierre de voz (ms)",
+        "fr_FR": "Temps de maintien vocal (ms)",
+        "de_DE": "Stimm-Nachlaufzeit (ms)",
+        "ru_RU": "Время удержания речи (мс)",
+        "pl_PL": "Czas podtrzymania głosu (ms)",
+        "ja_JP": "音声保持時間（ms）",
+        "zh_CN": "语音保持时间（ms）",
+        "it_IT": "Tempo di rilascio voce (ms)"
+    }
+})

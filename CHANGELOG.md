@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.8.1 — Voice Clean (candidate)
+
+- Native RNNoise LADSPA with embedded model, configurable VAD, release and lookback, at 48 kHz mono. FFmpeg latency compensation requested; no extra amplitude gate. Optional system dependency: noise-suppression-for-voice on Arch.
+- Short dependency preflight before accepting configuration; labeled A/B playback. Legacy custom FFmpeg models remain available via CLI. No change to continuous replay or other tracks.
+- Candidate: native integration and acoustic quality need target-system verification before publication.
+
 ## 2.8.0 — Mic Clean
 
 - Optional microphone-only processing when saving clips with independent audio tracks. Gentle and balanced noise reduction, adjustable downward gate, optional local FFmpeg RNNoise model. Off by default; no continuous processing during capture.
